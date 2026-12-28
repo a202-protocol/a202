@@ -137,6 +137,7 @@ nav:
       - proposals/A202-0021-witnessed-record-chain-evidence-type.md
       - proposals/A202-0022-offer-declined.md
       - proposals/A202-0023-runner-canonicalization-ordering.md
+      - proposals/A202-0024-distinct-signing-keys.md
   - Project:
       - Governance: GOVERNANCE.md
       - Maintainers: MAINTAINERS.md

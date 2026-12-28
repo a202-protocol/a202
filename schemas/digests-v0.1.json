@@ -34,7 +34,7 @@
   ],
   "conformance_manifest": {
     "path": "conformance/manifest-v0.1.json",
-    "digest": "5eb13df10f4f1222cac409659afb85a5586db8321bfb395dd14f4d973647b0c7",
+    "digest": "c4ae07e44b6f032192118a7370021d86826c9640aaac65cecea0d8f7ee65f2b9",
     "note": "The manifest as released, required by RELEASES.md section 3.3. Recorded here so that the fixture set a release names is as verifiable as the schemas it validates against."
   }
 }

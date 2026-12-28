@@ -330,7 +330,7 @@ An agreement is formed in the pilot only when:
 4. both sides pass authority and policy checks;
 5. any required approvals reference the same offer hash;
 6. the kernel creates an `Agreement` that names the `Acceptance` and whose terms hash equals the accepted offer terms hash;
-7. both parties sign the agreement hash;
+7. both parties sign the agreement hash, each under its own key: two signatures under one `key_id` are one signature;
 8. an `agreement.committed` event is appended.
 
 Any hash mismatch fails with `A202-AGREEMENT-HASH-MISMATCH`. `terms_hash` and `accepted_offer_hash` are recomputed by any party relying on the agreement, never trusted from the object: an agreement whose signed summary and signed content disagree fails with the same code.
