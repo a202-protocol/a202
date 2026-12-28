@@ -308,6 +308,26 @@ MINIMUM_SIGNATURES = {
     "invitation_acceptance": 2,
 }
 
+
+
+def distinct_signing_keys(signatures: object, purpose: str | None = None) -> set[str]:
+    """The keys on an object's signatures, each counted once.
+
+    A required signature count is a count of keys, not of array entries: the
+    same key repeated is one party signing twice. An entry naming no key adds
+    nothing to the count.
+    """
+    if not isinstance(signatures, list):
+        return set()
+    return {
+        entry["key_id"]
+        for entry in signatures
+        if isinstance(entry, dict)
+        and isinstance(entry.get("key_id"), str)
+        and (purpose is None or entry.get("purpose") == purpose)
+    }
+
+
 # Object types whose signature count is already decided by a rule that names
 # which signatures must be present rather than how many. An invitation
 # acceptance carries the claimant's attestation and the operator's issuance
@@ -962,7 +982,7 @@ def normative_checks(
     # signature that is absent.
     minimum = MINIMUM_SIGNATURES.get(object_type)
     if minimum is not None and object_type not in SIGNATURE_COUNT_RULED_BY_PURPOSE:
-        if len(doc.get("signatures") or []) < minimum:
+        if len(distinct_signing_keys(doc.get("signatures"))) < minimum:
             failures.append("A202-EVIDENCE-SIGNATURE-INVALID")
 
     # `kernel_annotations` are control-plane metadata attached after signing,
@@ -1090,9 +1110,11 @@ def normative_checks(
             if not payload.get("issuance_approval_id"):
                 failures.append("A202-CUSTODY-APPROVAL-REQUIRED")
 
-        # Operator authorship alone is not an onboarding record.
-        purposes = {sig.get("purpose") for sig in doc.get("signatures", [])}
-        if not {"invitation_claim", "object_issuance"} <= purposes:
+        # Operator authorship alone is not an onboarding record, and one key
+        # signing under both purposes is still one author.
+        claiming = distinct_signing_keys(doc.get("signatures"), "invitation_claim")
+        issuing = distinct_signing_keys(doc.get("signatures"), "object_issuance")
+        if not claiming or not issuing or len(claiming | issuing) < 2:
             failures.append("A202-INVITATION-CLAIM-UNSIGNED")
 
     # --- evidence references, wherever they appear ----------------------------
@@ -1656,7 +1678,7 @@ def bundle_checks(fixture: dict, objects: list[dict]) -> list[str]:
                     # different purpose is not a signature for this act.
                     failures.append("A202-EVIDENCE-SIGNATURE-INVALID")
         minimum = MINIMUM_SIGNATURES.get(obj.get("object_type"))
-        if minimum is not None and len(signatures) < minimum:
+        if minimum is not None and len(distinct_signing_keys(signatures)) < minimum:
             failures.append("A202-EVIDENCE-SIGNATURE-INVALID")
 
     # A cycle among due_on_discharge conditions is refused. No obligation in a

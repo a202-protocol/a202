@@ -284,6 +284,13 @@
       "note": "A well-formed agreement whose terms hash is the hash of its own terms, carrying one agreement_commitment signature where section 10 of the canonical model requires both parties'. The single offence is the missing signature: adding the counterparty's leaves a document that validates cleanly. Held separately from the bundle case because the single-object path checks the count at issue while the bundle case checks it at step 2 of replay."
     },
     {
+      "fixture": "negative/agreement-repeated-signature.json",
+      "kind": "kernel",
+      "expect": "invalid",
+      "reason_code": "A202-EVIDENCE-SIGNATURE-INVALID",
+      "note": "The single-signature agreement with its one signature entry repeated. Two entries under one key are one party signing twice, so the schema's minimum of two is met and the requirement is not."
+    },
+    {
       "fixture": "negative/action-envelope-with-kernel-annotations.json",
       "kind": "kernel",
       "expect": "invalid",
@@ -345,6 +352,13 @@
       "expect": "invalid",
       "reason_code": "A202-INVITATION-CLAIM-UNSIGNED",
       "note": "Operator authorship alone is not an onboarding. The claimant must attest with its own key."
+    },
+    {
+      "fixture": "negative/invitation-acceptance-one-key-both-purposes.json",
+      "kind": "kernel",
+      "expect": "invalid",
+      "reason_code": "A202-INVITATION-CLAIM-UNSIGNED",
+      "note": "The operator's key under both purposes. Both purposes are present and the claimant has still attested to nothing."
     },
     {
       "fixture": "negative/auction-close-reason-leaks-rival-data.json",
@@ -709,6 +723,13 @@
       "expect": "invalid",
       "reason_code": "A202-EVIDENCE-SIGNATURE-INVALID",
       "note": "An agreement in a bundle carrying one signature, checked at step 2 rather than only at issue."
+    },
+    {
+      "fixture": "negative/evidence-bundle-agreement-repeated-signature.json",
+      "kind": "bundle",
+      "expect": "invalid",
+      "reason_code": "A202-EVIDENCE-SIGNATURE-INVALID",
+      "note": "An agreement in a bundle carrying the same key twice, counted as one signature at step 2."
     },
     {
       "fixture": "negative/evidence-bundle-version-chain-gap.json",

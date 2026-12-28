@@ -103,7 +103,7 @@ was agreed, what is owed, what was proven, what was decided. Two state
 machines govern how those objects move a transaction, one for the aggregate
 and one for each bilateral session inside it. Underneath both, every object
 canonicalises to exact bytes, every commitment is a signature over those
-bytes, and an executable suite of 148 fixtures decides whether an
+bytes, and an executable suite of 151 fixtures decides whether an
 implementation agrees with the specification.
 
 ## Meaning, not transport

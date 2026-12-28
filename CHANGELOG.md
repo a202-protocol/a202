@@ -12,7 +12,7 @@ Entries name the proposal identifier because the proposal is where the reasoning
 
 ## Unreleased
 
-No normative change has landed since v0.1.0.
+One normative change has landed since v0.1.0: [A202-0024](proposals/A202-0024-distinct-signing-keys.md). A required signature count is a count of distinct keys, so one key signing an agreement twice no longer satisfies it, and an invitation acceptance needs its two signatures under two keys. An implementation that counts signature entries has to count keys instead. Objects that two parties really signed remain valid. No schema changes, and three negative fixtures are added.
 
 ### Proposals recorded
 

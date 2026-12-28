@@ -119,7 +119,7 @@ For each object, verify every entry in `signatures` against the declared key and
 1. Verify the signature value over the canonical bytes from step 1.
 2. Check that `purpose` is the purpose appropriate to the object and the act. A signature valid over the bytes but issued for a different purpose does not count as a signature for this one.
 3. Resolve key status at `signed_at` and at verification time, and report both. An expired or revoked key does not erase a signature that was valid when it was created.
-4. Check signature count requirements: an agreement carries at least two, an invitation acceptance carries both a claimant `invitation_claim` signature and an operator `object_issuance` signature.
+4. Check signature count requirements: an agreement carries at least two, an invitation acceptance carries both a claimant `invitation_claim` signature and an operator `object_issuance` signature. A count is of distinct `key_id` values, never of entries: a key that appears twice is counted once, and the two signatures on an invitation acceptance MUST be under different keys.
 
 Any failure is `A202-EVIDENCE-SIGNATURE-INVALID`. A key whose status cannot be resolved at either point is reported as not checkable for that point, and the signature is not thereby verified.
 

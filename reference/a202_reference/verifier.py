@@ -257,11 +257,8 @@ def verify_bundle(
         expected = EXPECTED_PURPOSES.get(object_type)
         signatures = obj.get("signatures", [])
         minimum = MINIMUM_SIGNATURES.get(object_type, 1)
-        # Both parties sign an agreement, so one key signing it twice is one
-        # signature.
-        counted = len(signatures)
-        if object_type == "agreement":
-            counted = len({entry["key_id"] for entry in signatures})
+        # A count is of keys, so one key signing twice is one signature.
+        counted = len({entry["key_id"] for entry in signatures})
         if counted < minimum:
             report.checks.append(Check(2, "signature_count", oid, "failed",
                                        "A202-EVIDENCE-SIGNATURE-INVALID",
