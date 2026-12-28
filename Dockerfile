@@ -6,7 +6,7 @@
 # reference/, exactly as reference/a202_mcp/README.md describes. The
 # dependency set and Python version mirror .github/workflows/checks.yml,
 # where the same server's tests run on every change.
-FROM python:3.12-slim
+FROM python:3.15-slim
 
 # The first label is how the MCP Registry verifies that the image at
 # ghcr.io/a202-protocol/a202-mcp belongs to the server named
