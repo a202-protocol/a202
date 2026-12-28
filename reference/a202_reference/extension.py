@@ -20,7 +20,7 @@ import re
 COMMERCIAL_EXTENSION_URI = "https://schemas.a202.org/a2a-ext/commercial/0.1"
 A202_EXTENSION_UNSUPPORTED = "A202-EXTENSION-UNSUPPORTED"
 
-_VERSION_PATTERN = re.compile(r"^[0-9]+\.[0-9]+$")
+_VERSION_PATTERN = re.compile(r"[0-9]+\.[0-9]+")
 
 
 def build_declaration(
@@ -37,7 +37,7 @@ def build_declaration(
     counterparty.
     """
     for value in [write_version, *read_versions]:
-        if not _VERSION_PATTERN.match(value):
+        if not _VERSION_PATTERN.fullmatch(value):
             raise ValueError(f"version {value!r} is not of the form MAJOR.MINOR")
     if not read_versions:
         raise ValueError("read_versions must carry at least one entry")
@@ -65,7 +65,7 @@ def _parse_params(entry: dict) -> tuple[list[str], str] | None:
     if not isinstance(write_version, str):
         return None
     for value in read_versions + [write_version]:
-        if not isinstance(value, str) or not _VERSION_PATTERN.match(value):
+        if not isinstance(value, str) or not _VERSION_PATTERN.fullmatch(value):
             return None
     return read_versions, write_version
 
@@ -87,19 +87,20 @@ def check_counterparty(
         raise ValueError("own declaration is not a valid extension entry")
     own_read, own_write = own
 
-    if counterparty_extensions is None:
+    if not isinstance(counterparty_extensions, list):
         return A202_EXTENSION_UNSUPPORTED
 
-    entry = next(
-        (
-            item
-            for item in counterparty_extensions
-            if isinstance(item, dict) and item.get("uri") == COMMERCIAL_EXTENSION_URI
-        ),
-        None,
-    )
-    if entry is None:
+    # Exactly one entry, carrying the required flag, as the conformance runner
+    # reads it. Two entries are two answers, and taking the first would let the
+    # order of an array decide which one was meant.
+    entries = [
+        item
+        for item in counterparty_extensions
+        if isinstance(item, dict) and item.get("uri") == COMMERCIAL_EXTENSION_URI
+    ]
+    if len(entries) != 1 or not isinstance(entries[0].get("required"), bool):
         return A202_EXTENSION_UNSUPPORTED
+    entry = entries[0]
 
     parsed = _parse_params(entry)
     if parsed is None:

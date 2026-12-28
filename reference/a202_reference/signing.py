@@ -26,6 +26,7 @@ evidence about it.
 from __future__ import annotations
 
 import base64
+import re
 from datetime import datetime, timezone
 
 from cryptography.exceptions import InvalidSignature
@@ -86,9 +87,21 @@ def _b64url(raw: bytes) -> str:
     return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
 
 
-def _unb64url(value: str) -> bytes:
-    padded = value + "=" * (-len(value) % 4)
-    return base64.urlsafe_b64decode(padded.encode("ascii"))
+_B64URL = re.compile(r"[A-Za-z0-9_-]+")
+
+
+def _unb64url(value) -> bytes:
+    """Decode unpadded base64url, accepting the one spelling of the bytes.
+
+    The standard decoder skips characters outside the alphabet, so without
+    this check many different strings would verify as one signature.
+    """
+    if not isinstance(value, str) or not _B64URL.fullmatch(value):
+        raise ValueError("not unpadded base64url")
+    raw = base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
+    if _b64url(raw) != value:
+        raise ValueError("not the canonical base64url spelling of its bytes")
+    return raw
 
 
 def _signed_bytes(obj: dict, key_id: str, algorithm: str, purpose: str, signed_at: str) -> bytes:

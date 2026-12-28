@@ -27,6 +27,15 @@ Six proposals are recorded as drafts. None is implemented, and none changes what
 | [A202-0022](proposals/A202-0022-offer-declined.md) | The offeree has no event that declines an offer |
 | [A202-0023](proposals/A202-0023-runner-canonicalization-ordering.md) | The runner and the reference implementation canonicalize differently |
 
+### Reference implementation and MCP server
+
+Both are informative, and no schema, fixture, or runner rule moves with them.
+
+- A mandate counts only under its issuer's own key, a held mandate is never replaced, and a delegated one is checked against its parents. Verifying a delegated mandate takes the new `parent_status` argument.
+- A party signs with the key its mandate names, and the verifier counts distinct keys on an agreement.
+- Identifiers are checked before they become filenames, a refused act leaves nothing in the record, and a malformed object in a bundle is reported as a failed check.
+- Decimals are read only in the base-10 form the canonical model states. `4e3` and `1_000` now deny.
+
 ### Repository machinery
 
 - Workflow actions are current and pinned to commits, the publisher binary the release workflow downloads is held to a version and a digest, and Dependabot proposes updates to both and to the Python and container dependencies.

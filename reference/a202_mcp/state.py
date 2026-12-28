@@ -16,10 +16,22 @@ somebody will later copy.
 from __future__ import annotations
 
 import json
+import re
+from contextlib import contextmanager
 from pathlib import Path
 
 from cryptography.hazmat.primitives import serialization
 from a202_reference.signing import generate_key, public_key_of
+
+
+# The form the schemas give every identifier. It is applied again here, with
+# fullmatch, because an identifier becomes a filename: one carrying a path
+# separator would be written outside the state directory.
+_IDENTIFIER = re.compile(r"[a-z]{3}_[A-Za-z0-9][A-Za-z0-9_-]{2,127}")
+
+
+def is_identifier(value) -> bool:
+    return isinstance(value, str) and _IDENTIFIER.fullmatch(value) is not None
 
 
 class KeyUnavailable(Exception):
@@ -54,6 +66,7 @@ class LocalState:
         self._principal_keys: dict[str, str] = {}
         self._agent_key_owners: dict[str, str] = {}
         self._agent_keys: dict[str, set] = {}
+        self._staged: list[str] | None = None
         if self.state_dir is not None:
             (self.state_dir / "objects").mkdir(parents=True, exist_ok=True)
             (self.state_dir / "mandates").mkdir(parents=True, exist_ok=True)
@@ -70,6 +83,8 @@ class LocalState:
         second key under the same identifier: two keys under one identifier
         would make every earlier signature unverifiable against the later one.
         """
+        if not is_identifier(key_id):
+            raise KeyUnavailable(f"{key_id!r} is not a key identifier")
         if key_id in self._private:
             return self._private[key_id]
         if key_id in self._public:
@@ -99,6 +114,8 @@ class LocalState:
         approving itself, which is the one thing the approval exists to
         prevent.
         """
+        if not is_identifier(key_id):
+            raise KeyMisbound(f"{key_id!r} is not a key identifier")
         bound = self._principal_keys.get(key_id)
         if bound is not None and bound != principal_id:
             raise KeyMisbound(f"{key_id} is already the signing key of {bound}")
@@ -117,6 +134,8 @@ class LocalState:
         The binding is learned from the mandate that names the agent and its
         key, which is where a key first becomes an agent's key.
         """
+        if not is_identifier(key_id):
+            raise KeyMisbound(f"{key_id!r} is not a key identifier")
         bound = self._agent_key_owners.get(key_id)
         if bound is not None and bound != agent_id:
             raise KeyMisbound(f"{key_id} is already the signing key of {bound}")
@@ -155,8 +174,37 @@ class LocalState:
 
     # --- objects ------------------------------------------------------------
 
+    @contextmanager
+    def staged(self):
+        """Hold every object one act writes until the whole act succeeds.
+
+        An act writes several objects and can be refused at any of them. What
+        a refused act wrote before the refusal is taken back, so the record
+        holds an act or holds nothing of it.
+        """
+        self._staged = []
+        try:
+            yield
+        except BaseException:
+            for object_id in self._staged:
+                self._objects.pop(object_id, None)
+            raise
+        else:
+            for object_id in self._staged:
+                self._write_object(self._objects[object_id])
+        finally:
+            self._staged = None
+
     def put_object(self, obj: dict) -> None:
+        if not is_identifier(obj["id"]):
+            raise ValueError(f"{obj['id']!r} is not an object identifier")
         self._objects[obj["id"]] = obj
+        if self._staged is not None:
+            self._staged.append(obj["id"])
+        else:
+            self._write_object(obj)
+
+    def _write_object(self, obj: dict) -> None:
         if self.state_dir is not None:
             path = self.state_dir / "objects" / f"{obj['id']}.json"
             path.write_text(json.dumps(obj, indent=2, sort_keys=True) + "\n")
@@ -216,6 +264,8 @@ class LocalState:
     # --- mandates -----------------------------------------------------------
 
     def put_mandate(self, mandate: dict) -> None:
+        if not is_identifier(mandate["id"]):
+            raise ValueError(f"{mandate['id']!r} is not a mandate identifier")
         self._mandates[mandate["id"]] = mandate
         if self.state_dir is not None:
             path = self.state_dir / "mandates" / f"{mandate['id']}.json"

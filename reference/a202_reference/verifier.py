@@ -99,6 +99,49 @@ def _collect_evidence_refs(payload) -> list:
     return refs
 
 
+def _unreadable(obj) -> str | None:
+    """Why an object cannot be checked at all, or None.
+
+    A bundle is written by a counterparty. One object of the wrong shape is a
+    finding about that object, and must not stop the report on the others.
+    """
+    if not isinstance(obj, dict):
+        return "not a JSON object"
+    for name in ("id", "object_type"):
+        if not isinstance(obj.get(name), str):
+            return f"{name} is not a string"
+    for name in ("content_hash", "previous_version_id"):
+        if not isinstance(obj.get(name), (str, type(None))):
+            return f"{name} is not a string"
+    if not isinstance(obj.get("version", 0), int):
+        return "version is not an integer"
+    signatures = obj.get("signatures", [])
+    if not isinstance(signatures, list) or not all(
+        isinstance(entry, dict)
+        and isinstance(entry.get("key_id"), str)
+        and isinstance(entry.get("purpose"), str)
+        for entry in signatures
+    ):
+        return "signatures is not an array of signature entries"
+    if not isinstance(obj.get("payload"), dict):
+        return "payload is not an object"
+    if obj["object_type"] == "transaction_event":
+        payload = obj["payload"]
+        if not isinstance(payload.get("stream", {}), dict):
+            return "stream is not an object"
+        if not isinstance(payload.get("sequence", 0), int):
+            return "sequence is not an integer"
+        for name in ("event_type", "from_state", "to_state",
+                     "previous_event_hash", "policy_decision_id"):
+            if not isinstance(payload.get(name), (str, type(None))):
+                return f"{name} is not a string"
+    try:
+        content_hash(obj)
+    except (ValueError, RecursionError) as broken:
+        return f"cannot be canonicalized: {broken}"
+    return None
+
+
 def verify_bundle(
     objects: list[dict],
     keys: dict | None = None,
@@ -115,6 +158,17 @@ def verify_bundle(
     """
     keys = keys or {}
     report = VerificationReport()
+    readable = []
+    for index, obj in enumerate(objects):
+        reason = _unreadable(obj)
+        if reason is None:
+            readable.append(obj)
+            continue
+        named = obj.get("id") if isinstance(obj, dict) else None
+        report.checks.append(Check(
+            1, "object_readable", named if isinstance(named, str) else f"objects[{index}]",
+            "failed", "A202-EVIDENCE-HASH-MISMATCH", reason))
+    objects = readable
     by_id = {obj.get("id"): obj for obj in objects if obj.get("id")}
     by_hash = {}
     report.objects_in_scope = sorted(by_id)
@@ -203,10 +257,15 @@ def verify_bundle(
         expected = EXPECTED_PURPOSES.get(object_type)
         signatures = obj.get("signatures", [])
         minimum = MINIMUM_SIGNATURES.get(object_type, 1)
-        if len(signatures) < minimum:
+        # Both parties sign an agreement, so one key signing it twice is one
+        # signature.
+        counted = len(signatures)
+        if object_type == "agreement":
+            counted = len({entry["key_id"] for entry in signatures})
+        if counted < minimum:
             report.checks.append(Check(2, "signature_count", oid, "failed",
                                        "A202-EVIDENCE-SIGNATURE-INVALID",
-                                       f"{len(signatures)} of {minimum} required"))
+                                       f"{counted} of {minimum} required"))
         for index, entry in enumerate(signatures):
             key = keys.get(entry.get("key_id"))
             result = verify_signature(obj, entry, key, expected)
@@ -219,6 +278,10 @@ def verify_bundle(
     children: dict[str, list[dict]] = {}
     for obj in objects:
         previous = obj.get("previous_version_id")
+        if previous and obj.get("version") == 1:
+            report.checks.append(Check(3, "version_chain_start", obj["id"], "failed",
+                                       "A202-EVIDENCE-CHAIN-GAP",
+                                       "version 1 names a predecessor"))
         if previous:
             children.setdefault(previous, []).append(obj)
     for previous, successors in children.items():
@@ -294,6 +357,22 @@ def verify_bundle(
             triple = (payload.get("from_state"), event_type, payload.get("to_state"))
             rules = rules_resolver(payload.get("rules_ref")) if rules_resolver else None
             oid = event.get("id", "?")
+            decision_id = payload.get("policy_decision_id")
+            decision = by_id.get(decision_id)
+            if decision is not None:
+                bound = (
+                    decision.get("object_type") == "policy_decision"
+                    and _payload(decision).get("decision") == "allow"
+                    and _payload(decision).get("action_hash") == payload.get("action_hash")
+                )
+                report.checks.append(Check(
+                    5, "policy_decision_binding", oid, "verified" if bound else "failed",
+                    None if bound else "A202-EVIDENCE-TRANSITION-ILLEGAL",
+                    "" if bound else "the decision cited does not allow this action"))
+            elif decision_id:
+                report.checks.append(Check(5, "policy_decision_binding", oid, "not_checkable",
+                                           detail=f"{decision_id} not in bundle"))
+                report.unresolved_references.append(decision_id)
             if rules is None:
                 report.checks.append(Check(5, "transition_legality", oid, "not_checkable",
                                            detail="rules version in force did not resolve"))
@@ -347,6 +426,21 @@ def verify_bundle(
             elif isinstance(ref, dict):
                 evidence_id = ref.get("evidence_id", "?")
                 evidence_type = ref.get("evidence_type")
+                if not isinstance(evidence_id, str) or not isinstance(
+                    evidence_type, (str, type(None))
+                ):
+                    report.checks.append(Check(7, "evidence_reference", obj["id"], "failed",
+                                               "A202-EVIDENCE-HASH-MISMATCH",
+                                               "an evidence reference is malformed"))
+                    continue
+                held = by_id.get(evidence_id)
+                if held is not None:
+                    matches = ref.get("content_hash") == held.get("content_hash")
+                    report.checks.append(Check(
+                        1, "evidence_ref_hash", obj["id"],
+                        "verified" if matches else "failed",
+                        None if matches else "A202-EVIDENCE-HASH-MISMATCH",
+                        "" if matches else f"the reference to {evidence_id} names other bytes"))
             else:
                 continue
             referenced_evidence_ids.add(evidence_id)
