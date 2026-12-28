@@ -317,7 +317,7 @@ This section is an interoperability aid. It records how objects defined here lin
 
 ### 10.1 Purchase authorization mandates
 
-**Checked 25 July 2026:** AP2 v0.2 defines two mandate types, Checkout Mandate and Payment Mandate, both bound to purchase authorization. It does not define authority over disclosure, qualification, negotiation concessions, non-payment commercial terms, performance, or acceptance. A A202 commercial mandate therefore has no equivalent there and is not interchangeable with either type.
+**Checked 25 July 2026:** AP2 v0.2 defines two mandate types, Checkout Mandate and Payment Mandate, both bound to purchase authorization. It does not define authority over disclosure, qualification, negotiation concessions, non-payment commercial terms, performance, or acceptance. An A202 commercial mandate therefore has no equivalent there and is not interchangeable with either type.
 
 Where an implementation carries both, the nearest correspondence is:
 

@@ -12,7 +12,27 @@ Entries name the proposal identifier because the proposal is where the reasoning
 
 ## Unreleased
 
-No change has landed since v0.1.0.
+No normative change has landed since v0.1.0.
+
+### Proposals recorded
+
+Six proposals are recorded as drafts. None is implemented, and none changes what a conformant implementation has to do.
+
+| Proposal | Problem it states |
+|---|---|
+| [A202-0018](proposals/A202-0018-deny-fixture-reason-code.md) | A conformance fixture carries a reason code the registry does not |
+| [A202-0019](proposals/A202-0019-concurrent-session-opening.md) | The aggregate table cannot open a second negotiation session |
+| [A202-0020](proposals/A202-0020-awarded-session-close-reason.md) | The awarded session has no close reason it can state truthfully |
+| [A202-0021](proposals/A202-0021-witnessed-record-chain-evidence-type.md) | A witnessed record chain as a registered evidence type |
+| [A202-0022](proposals/A202-0022-offer-declined.md) | The offeree has no event that declines an offer |
+| [A202-0023](proposals/A202-0023-runner-canonicalization-ordering.md) | The runner and the reference implementation canonicalize differently |
+
+### Repository machinery
+
+- Workflow actions are current and pinned to commits, the publisher binary the release workflow downloads is held to a version and a digest, and Dependabot proposes updates to both and to the Python and container dependencies.
+- The container image of the MCP server runs as an unprivileged user. A state directory mounted into it has to be writable by uid 10001.
+- The MCP SDK is bounded below its next major version.
+- The npm placeholder package is tracked in the tree, and the documentation site lists every proposal.
 
 ## v0.1.0 — 9 August 2026
 

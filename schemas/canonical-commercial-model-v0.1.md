@@ -52,7 +52,7 @@ A canonical operating source is not an exclusive surviving copy. An operator may
 
 The terms `MUST`, `MUST NOT`, `REQUIRED`, `SHOULD`, `SHOULD NOT`, and `MAY` are normative within this experimental specification.
 
-A A202 v0.1 implementation conforms when it:
+An A202 v0.1 implementation conforms when it:
 
 1. validates shared objects against `v0.1/commercial-kernel.schema.json`;
 2. validates mandates against `v0.1/commercial-mandate.schema.json`;

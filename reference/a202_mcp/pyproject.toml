@@ -19,7 +19,7 @@ classifiers = [
 # The server binds the SDK's low-level Server through its constructor
 # handlers, which is the 2.0 interface. Verified against mcp 2.0.0.
 dependencies = [
-  "mcp>=2.0",
+  "mcp>=2.0,<3",
   "jsonschema>=4.18",
   "referencing>=0.30",
   "cryptography>=41",
