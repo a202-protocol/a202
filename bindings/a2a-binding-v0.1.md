@@ -82,7 +82,7 @@ The fail-closed check applies to capability negotiation itself, not only to the 
 
 This ordering matters because the first A202 object a party sends is frequently not an offer. It is a counterparty invitation, a qualification request, or a mandate presented for verification, and each of those discloses something: that a transaction exists, that this party is participating in it, which categories it is buying in, or which principal issued its authority. A capability check that ran at first offer would have leaked all of that to a counterparty that was never able to participate.
 
-A party MUST NOT downgrade to a bare carrier exchange when the check fails. There is no defined behaviour for a A202 object exchanged outside the extension, so a fallback path would be a path along which commercial objects move under no stated rules at all.
+A party MUST NOT downgrade to a bare carrier exchange when the check fails. There is no defined behaviour for an A202 object exchanged outside the extension, so a fallback path would be a path along which commercial objects move under no stated rules at all.
 
 ### 3.4 A declaration is not authority
 
@@ -124,7 +124,7 @@ An implementation MAY log the distinguishing detail locally. It MUST NOT vary th
 
 ### 5.1 Objects travel as message parts
 
-A A202 shared object travels as a part of an A2A message. One part carries exactly one object. A message MAY carry several parts and therefore several objects.
+An A202 shared object travels as a part of an A2A message. One part carries exactly one object. A message MAY carry several parts and therefore several objects.
 
 ### 5.2 Canonical bytes are the object
 

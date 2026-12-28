@@ -44,6 +44,17 @@ class ExtensionDeclarationTest(unittest.TestCase):
         # has not passed the check.
         self.assertEqual(check_counterparty(_own(), None), A202_EXTENSION_UNSUPPORTED)
 
+    def test_two_entries_or_no_required_flag_fail_closed(self):
+        unflagged = _own()
+        del unflagged["required"]
+        trailing = _own()
+        trailing["params"]["write_version"] = "0.1\n"
+        for surface in ([_own(), _own()], [unflagged], [trailing], "not an array"):
+            with self.subTest(surface=surface):
+                self.assertEqual(
+                    check_counterparty(_own(), surface), A202_EXTENSION_UNSUPPORTED
+                )
+
     def test_a_party_never_writes_what_it_cannot_read(self):
         with self.assertRaises(ValueError):
             build_declaration(read_versions=["0.1"], write_version="0.2")

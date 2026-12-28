@@ -19,7 +19,12 @@ WORKDIR /a202
 COPY . .
 
 RUN python -m pip install --no-cache-dir \
-    "mcp>=2.0" "jsonschema>=4.18" "referencing>=0.30" "cryptography>=41"
+    "mcp>=2.0,<3" "jsonschema>=4.18" "referencing>=0.30" "cryptography>=41"
+
+# The server needs no privilege, so it runs with none. A state directory
+# mounted for A202_MCP_STATE_DIR has to be writable by this user.
+RUN useradd --create-home --uid 10001 a202
+USER a202
 
 WORKDIR /a202/reference
 

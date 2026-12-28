@@ -169,7 +169,7 @@ These examples are architecture probes. They do not select a commercial market o
 
 ## 10. Open questions
 
-- Can established domain document standards serve directly as `profile_terms`, or is a A202 mapping required?
+- Can established domain document standards serve directly as `profile_terms`, or is an A202 mapping required?
 - How should profiles express amendments, options, partial acceptance, and multi-party commitments?
 - Which domains require state beyond the v0.1 bilateral session and single-award aggregate?
 - How should profile conflicts be resolved when each party proposes a different standard or version?
@@ -183,7 +183,7 @@ Revisit this model if:
 
 - domain profiles routinely require kernel changes;
 - material commercial meaning cannot be expressed without domain-specific state machines;
-- established standards are more interoperable when used without a A202 profile;
+- established standards are more interoperable when used without an A202 profile;
 - profile packages create more integration work than direct bilateral mappings;
 - participants reject A202 identifiers or profile governance;
 - conformance passes syntactically while materially different interpretations remain possible.

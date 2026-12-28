@@ -1,6 +1,6 @@
 # A202 Protocol
 
-> A202, the Verifiable Agreement Protocol for Agent-Led Commerce: an open, carrier-neutral, Apache-2.0 specification of commercial authority, negotiation state, and verifiable conformance for transactions between independent organisations, including transactions conducted on their behalf by software agents. Status: v0.1 working documents, pre-release. The name is spoken "A two-oh-two"; the 202 is HTTP 202 Accepted.
+> A202, the Verifiable Agreement Protocol for Agent-Led Commerce: an open, carrier-neutral, Apache-2.0 specification of commercial authority, negotiation state, and verifiable conformance for transactions between independent organisations, including transactions conducted on their behalf by software agents. Status: released, pre-1.0; v0.1.0 is the current release. The name is spoken "A two-oh-two"; the 202 is HTTP 202 Accepted.
 
 A202 defines typed objects for delegated commercial authority, a state machine for the transaction and for each bilateral session inside it, rules for what may be disclosed to whom, and an executable conformance suite (148 fixtures) that turns each rule into a check an implementation passes or fails. It is not a payment protocol (it stops at an authorised settlement handoff to payment rails), not a transport (A2A and MCP are carriers), and not an identity scheme. Source of truth: https://github.com/a202-protocol/a202 (raw markdown of every document). Schemas resolve under https://schemas.a202.org. Full site text: https://a202.org/llms-full.txt
 

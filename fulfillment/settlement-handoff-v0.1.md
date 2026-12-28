@@ -176,8 +176,8 @@ x402 defines a payment interaction over HTTP for machine-payable endpoints. A re
 
 The mapping to this document is short, and the important part of it is a negative:
 
-- receiving a `402` challenge is **not** a A202 trigger. It is a rail's demand for payment at the point of resource access. Under section 3, the trigger is a commercial transition, and a challenge issued by a counterparty's server is not one;
-- where a A202 obligation exists, the trigger governs. The accepted obligation is what makes the amount due, and the `402` exchange is how the corresponding `SettlementInstruction` is discharged for that rail;
+- receiving a `402` challenge is **not** an A202 trigger. It is a rail's demand for payment at the point of resource access. Under section 3, the trigger is a commercial transition, and a challenge issued by a counterparty's server is not one;
+- where an A202 obligation exists, the trigger governs. The accepted obligation is what makes the amount due, and the `402` exchange is how the corresponding `SettlementInstruction` is discharged for that rail;
 - the settlement detail returned in the response is an evidence reference for an `AdapterReceipt` under section 4, and inherits section 4.2 in full: it evidences that a transfer was reported, never that a commitment was authorized.
 
 x402 is designed for interactions in which the commercial relationship is thin, often a single priced request with no negotiation and no prior agreement. A202 has nothing to add to that case, and an endpoint operating in it is not obliged to produce A202 objects at all. The mapping is for the case where a negotiated obligation exists and the parties choose this rail to discharge it.
@@ -200,7 +200,7 @@ At the level verified, the correspondence is:
 | `SettlementInstruction` | Input to completing the checkout session for the named rail |
 | `AdapterReceipt` | Reference to the order or completion result the merchant side returns |
 
-The checkout session is the rail's own state for a purchase and A202 does not restate it. In particular, a A202 transaction does not track session lifecycle, and a cancelled checkout session does not cancel an obligation; that would be a carrier or rail event determining commercial state, which section 3.1 and the state machine both refuse.
+The checkout session is the rail's own state for a purchase and A202 does not restate it. In particular, an A202 transaction does not track session lifecycle, and a cancelled checkout session does not cancel an obligation; that would be a carrier or rail event determining commercial state, which section 3.1 and the state machine both refuse.
 
 A delegated payment credential is authority over a payment instrument. It is not commercial authority, and section 4.2 applies to it directly: holding a delegated credential does not permit an agent to commit its organization to anything, and the rule that forbids reading it that way is the one already stated in section 4.2. This annex only points at it.
 

@@ -64,6 +64,11 @@ class CanonicalizationTest(unittest.TestCase):
         first = doc["objects"][0]
         self.assertEqual(content_hash(first), first["content_hash"])
 
+    def test_integers_past_the_exact_range_refused(self):
+        self.assertEqual(canonicalize(2**53 - 1), "9007199254740991")
+        with self.assertRaises(ValueError):
+            canonicalize(2**53)
+
 
 if __name__ == "__main__":
     unittest.main()

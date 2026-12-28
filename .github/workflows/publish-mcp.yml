@@ -28,10 +28,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Log in to GHCR
-        uses: docker/login-action@v3
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -42,7 +42,7 @@ jobs:
         run: echo "version=$(jq -r .version server.json)" >> "$GITHUB_OUTPUT"
 
       - name: Build and push the image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           push: true
@@ -50,9 +50,18 @@ jobs:
             ghcr.io/a202-protocol/a202-mcp:${{ steps.version.outputs.version }}
             ghcr.io/a202-protocol/a202-mcp:latest
 
+      # This job can write packages and mint an OIDC token for the
+      # organisation, so the one binary it downloads is held to a version and
+      # a digest rather than to whatever "latest" resolves to on the day.
+      # Raise both together; the digest is in the release's checksums file.
       - name: Install mcp-publisher
+        env:
+          MCP_PUBLISHER_VERSION: "1.8.45"
+          MCP_PUBLISHER_SHA256: "bc5788bfe84a5766eaed844a17116c12dc4ea1e90d840fa2fa723f7561d05a83"
         run: |
-          curl -L "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_$(uname -s | tr '[:upper:]' '[:lower:]')_$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/').tar.gz" | tar xz mcp-publisher
+          curl -fsSL -o mcp-publisher.tar.gz "https://github.com/modelcontextprotocol/registry/releases/download/v${MCP_PUBLISHER_VERSION}/mcp-publisher_linux_amd64.tar.gz"
+          echo "${MCP_PUBLISHER_SHA256}  mcp-publisher.tar.gz" | sha256sum --check
+          tar xzf mcp-publisher.tar.gz mcp-publisher
 
       - name: Authenticate to the MCP Registry
         run: ./mcp-publisher login github-oidc

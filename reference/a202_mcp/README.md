@@ -123,6 +123,8 @@ An agent holds a mandate from its principal and completes a calibration purchase
 }
 ```
 
+A mandate with a `parent_mandate_id` is refused unless the parent is held and is at least as wide. Verifying a delegated mandate also takes `parent_status`, one status result for each mandate above it.
+
 The spending limit is in the signed document as two constraints, so both appear in the audit record and in any later delegation check:
 
 ```json
@@ -450,10 +452,11 @@ None of those five makes the verdict true. A presented decision is an unsigned d
 Each of these is known, is not fixed, and is stated here rather than left for a reader to discover.
 
 1. A constraint's `type` is carried and checked against the registered list, and is not used to check that the operator suits it. A `commercial.integer` constraint does not enforce integrality, so a fractional value satisfies a whole-number limit.
-2. The evaluator parses decimals with Python's full decimal grammar. `4e3`, `1_000`, and `+4000` are accepted as numbers and compare as their values, which is wider than the base-10 string grammar the canonical model states. Non-finite values are refused: `NaN` and `Infinity` deny.
+2. A `matches` constraint runs Python's regular expression engine with no time bound. It runs only for a mandate whose issuer's signature verified, so the expression is the issuer's own, and a slow one stalls the server.
 3. `verify_evidence` executes the seven steps over whatever bundle it is given, including one carrying operated-scope objects, and stamps its result with `a202-scope/bilateral/0.1`. The stamp describes the surface this server exposes, not the provenance of the bundle it was handed. It is not a finding about the objects verified.
 4. `get_transaction_record` on a transaction this server has never seen returns an empty record in state `draft`, which is the same shape as a transaction that exists and has not moved. The two are not distinguished.
-5. `issue_approval` signs the approval and then puts it through the published gate, where `issue_mandate` runs the gate first and signs only what passed. A refused approval is not recorded either way, and the order is inconsistent between the two.
+5. Whoever can call this server can call every tool on it. An agent connected to it can issue a mandate or an approval in a principal's name, because the server holds that principal's key and cannot tell who is asking. What the record shows is which key signed, not that a person was behind it. Keeping the principal's tools away from the agent is the deployment's job.
+6. `verify_evidence` counts the distinct keys on an agreement. It does not establish which organisation owns a key, so two keys held by one party are not told apart from one key held by each.
 
 ## Running the tests
 
@@ -465,7 +468,7 @@ python3 -m unittest discover -s a202_mcp -t . -v
 
 Every tool handler is covered in the allow direction and in at least one refuse direction: a mandate over its spending limit, a mandate whose status did not resolve, a mandate altered after signing, an approval over a different act, an expired approval, an approval against a denied constraint, a second formation on one transaction, formation under a rules version that never registered it, an assertion with no evidence, a response signed by the obligor, a partial acceptance with no remainder, a tampered evidence bundle, and a record whose links do not form one chain.
 
-`tests/test_review_regressions.py` holds the reproductions an adversarial review of this package produced, one class per finding: an agreement recorded under a mandate nobody issued, a decision reused across acts, an approval signed with the acting agent's own key, an approval replayed from another transaction, a constraint hold released by an approver from another organisation, hostile values that used to raise instead of denying, and a status result dated in the future.
+`tests/test_binding_regressions.py` holds the reproductions of a second review: keys and mandates accepted without being the ones a document names, and refused acts that left objects or files behind. `tests/test_review_regressions.py` holds the reproductions an adversarial review of this package produced, one class per finding: an agreement recorded under a mandate nobody issued, a decision reused across acts, an approval signed with the acting agent's own key, an approval replayed from another transaction, a constraint hold released by an approver from another organisation, hostile values that used to raise instead of denying, and a status result dated in the future.
 
 Two of the tests drive the server the way a client does, over a stdio subprocess: they list the tools, run the whole flow through the transport, and check the refusal convention on the wire. They need the MCP SDK and skip without it:
 

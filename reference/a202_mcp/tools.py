@@ -200,7 +200,7 @@ def handle_verify_mandate(
 ) -> dict:
     """Check a presented mandate, and an act proposed under it."""
     document = mandate or state.get_mandate(mandate_id)
-    if document is None:
+    if not isinstance(document, dict):
         return _refused(
             ["A202-POLICY-DENIED"],
             "no mandate was presented and none is held under that identifier",
@@ -212,7 +212,7 @@ def handle_verify_mandate(
         )
     try:
         return verify_mandate(state, document, approval=held, **arguments)
-    except (TypeError, KeyError) as wrong:
+    except (TypeError, KeyError, ValueError, AttributeError) as wrong:
         return _refused(["A202-POLICY-DENIED"], f"argument error: {wrong}")
 
 
@@ -329,7 +329,12 @@ def handle_verify_evidence(
         # every transition replays against that version and no other.
         resolver = lambda ref: gate.resolve_rules(ref or stated)  # noqa: E731
 
-    report = verify_bundle(bundle, state.public_keys(), resolver)
+    try:
+        report = verify_bundle(bundle, state.public_keys(), resolver)
+    except (TypeError, KeyError, ValueError, AttributeError) as wrong:
+        return _refused(
+            ["A202-POLICY-DENIED"], f"the bundle could not be read as A202 objects: {wrong}"
+        )
     return {
         "role_scope": ROLE_SCOPE,
         "rules_version": rules_version,
@@ -531,6 +536,10 @@ TOOLS = [
                         "status": {"enum": ["active", "suspended", "revoked", "expired"], "description": "The status the endpoint reported."},
                         "retrieved_at": {"type": "string", "description": "RFC 3339 instant it was retrieved. Older than 60 seconds counts as no result."},
                     },
+                },
+                "parent_status": {
+                    "type": "object",
+                    "description": "Needed only for a delegated mandate. Maps the identifier of each mandate above this one to what you retrieved from its status endpoint, in the same shape as status. A parent with no result denies.",
                 },
                 "proposed_action": _PROPOSED_ACTION_SCHEMA,
                 "approval_id": {"type": "string", "description": "An approval this server holds, from issue_approval, that releases a require_approval hold."},
