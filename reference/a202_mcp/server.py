@@ -24,7 +24,7 @@ from .state import LocalState
 from .tools import BY_NAME, SERVER_INSTRUCTIONS, TOOLS
 
 SERVER_NAME = "a202"
-SERVER_VERSION = "0.1.0"
+SERVER_VERSION = "0.1.1"
 SERVER_TITLE = "A202, bilateral scope"
 
 

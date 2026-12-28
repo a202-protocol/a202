@@ -35,6 +35,7 @@ Both are informative, and no schema, fixture, or runner rule moves with them.
 - A party signs with the key its mandate names, and the verifier counts distinct keys on an agreement.
 - Identifiers are checked before they become filenames, a refused act leaves nothing in the record, and a malformed object in a bundle is reported as a failed check.
 - Decimals are read only in the base-10 form the canonical model states. `4e3` and `1_000` now deny.
+- The MCP server is version 0.1.1, which carries these changes. Its version is its own and does not move the specification's.
 
 ### Repository machinery
 
