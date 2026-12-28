@@ -41,7 +41,16 @@ Created and developed by A. A. Musse. See [MAINTAINERS.md](MAINTAINERS.md).
 | `authority/` | Commercial mandate: delegated authority, constraints, delegation, approval, revocation |
 | `discovery/` | Counterparty invitation: how an unregistered party enters one named transaction |
 | `negotiation/` | Transaction and session state machines, and auction event semantics |
+| `agreement/` | Obligation: what is owed once an agreement forms |
+| `fulfillment/` | Settlement handoff to a payment rail |
+| `evidence/` | Evidence references, and the public verification procedure |
+| `disputes/` | Dispute and determination |
+| `bindings/` | Carrier binding for A2A |
 | `conformance/` | Fixtures, manifest, normative runner, and the conformance grade definitions |
+| `reference/` | Reference implementation, and an MCP server built on it. Informative |
+| `packages/` | The npm package that holds the protocol's name and identifiers |
+| `docs/`, `.mkdocs/` | The pages and tooling of the documentation site |
+| `assets/` | Logos |
 
 Each specification document carries a status header stating which of its sections are normative and which are informative.
 

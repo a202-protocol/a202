@@ -185,6 +185,15 @@ class VerifierTest(unittest.TestCase):
         codes = {check.code for check in report.checks if check.result == "failed"}
         self.assertIn("A202-DETERMINATION-EFFECT-OVERCLAIM", codes)
 
+    def test_a_reference_naming_other_bytes_fails(self):
+        objects, keys = _mini_bundle()
+        objects = copy.deepcopy(objects)
+        objects[2]["payload"]["evidence_refs"][0]["content_hash"] = "3" * 64
+        objects[2]["content_hash"] = runner.content_hash_of(objects[2])
+        report = verify_bundle(objects, keys)
+        failed = [c.code for c in report.checks if c.name == "evidence_ref_hash"]
+        self.assertEqual(failed, ["A202-EVIDENCE-HASH-MISMATCH"])
+
     def test_unresolved_evidence_reference_is_scope_not_failure(self):
         objects, keys = _mini_bundle()
         objects = copy.deepcopy(objects)

@@ -131,6 +131,12 @@ nav:
       - proposals/A202-0015-fixture-minimality-orphan-codes-and-grade-scope.md
       - proposals/A202-0016-casing-short-form-and-amendment-corrections.md
       - proposals/A202-0017-submission-success-status.md
+      - proposals/A202-0018-deny-fixture-reason-code.md
+      - proposals/A202-0019-concurrent-session-opening.md
+      - proposals/A202-0020-awarded-session-close-reason.md
+      - proposals/A202-0021-witnessed-record-chain-evidence-type.md
+      - proposals/A202-0022-offer-declined.md
+      - proposals/A202-0023-runner-canonicalization-ordering.md
   - Project:
       - Governance: GOVERNANCE.md
       - Maintainers: MAINTAINERS.md

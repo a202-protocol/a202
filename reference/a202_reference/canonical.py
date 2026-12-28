@@ -24,6 +24,8 @@ import hashlib
 # bearing and a signature never covers its own value.
 EXCLUDED_TOP_LEVEL_FIELDS = ("content_hash", "signatures", "kernel_annotations")
 
+MAX_SAFE_INTEGER = 2**53 - 1
+
 _ESCAPES = {
     '"': '\\"',
     "\\": "\\\\",
@@ -58,6 +60,10 @@ def _serialize(value) -> str:
     if isinstance(value, str):
         return _serialize_string(value)
     if isinstance(value, int):
+        # RFC 8785 numbers are IEEE 754 doubles. Beyond 2**53 - 1 two encoders
+        # can disagree about the digits of one integer, so none is emitted.
+        if abs(value) > MAX_SAFE_INTEGER:
+            raise ValueError("integer outside the range RFC 8785 represents exactly")
         return str(value)
     if isinstance(value, float):
         raise ValueError(
@@ -68,9 +74,9 @@ def _serialize(value) -> str:
         return "[" + ",".join(_serialize(item) for item in value) + "]"
     if isinstance(value, dict):
         members = []
+        if not all(isinstance(key, str) for key in value):
+            raise ValueError("object member names must be strings")
         for key in sorted(value.keys(), key=lambda k: k.encode("utf-16-be")):
-            if not isinstance(key, str):
-                raise ValueError("object member names must be strings")
             members.append(_serialize_string(key) + ":" + _serialize(value[key]))
         return "{" + ",".join(members) + "}"
     raise ValueError(f"unserializable type in a shared object: {type(value).__name__}")

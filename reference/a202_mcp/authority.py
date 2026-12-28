@@ -26,7 +26,7 @@ from a202_reference.emission import make_object, new_id
 from a202_reference.signing import sign_object, verify_signature
 
 from . import gate
-from .state import KeyMisbound
+from .state import KeyMisbound, is_identifier
 
 STATUS_CACHE_SECONDS = 60
 """The pilot cap on cached status freshness, from section 9 of the mandate
@@ -176,6 +176,24 @@ def issue_mandate(
     if codes:
         raise MandateRefused(codes, errors)
 
+    if not is_identifier(mandate["id"]):
+        raise MandateRefused(["A202-POLICY-DENIED"], "malformed mandate identifier")
+    if state.get_mandate(mandate["id"]) is not None:
+        # Every decision and event cites a mandate by identifier, so a second
+        # document under one identifier would change what they rest on.
+        raise MandateRefused(
+            ["A202-POLICY-DENIED"], f"a mandate is already held under {mandate['id']}"
+        )
+    if parent_mandate_id is not None:
+        parent = state.get_mandate(parent_mandate_id)
+        if parent is None or gate.runner.delegation_checks(
+            {"parent": parent, "child": mandate}
+        ):
+            raise MandateRefused(
+                ["A202-MANDATE-DELEGATION-WIDENING"],
+                "this mandate is not shown to be narrower than the parent it names",
+            )
+
     # The mandate is where a key first becomes an agent's key or a principal's.
     # Learning both here is what lets a later approval refuse a key that
     # belongs to the acting agent.
@@ -274,10 +292,6 @@ def issue_approval(
             f"{key_id} is an agent's signing key, so an approval under it is "
             "the acting agent approving itself",
         )
-    try:
-        state.bind_principal_key(approver["principal_id"], key_id)
-    except KeyMisbound as misbound:
-        raise ApprovalRefused(["A202-APPROVAL-REQUIRED"], str(misbound))
 
     approval = make_object(
         "approval",
@@ -302,12 +316,21 @@ def issue_approval(
         },
         transaction_id,
     )
+    # Judged before it is signed and before its key is bound or created, so
+    # that a refused approval leaves no key behind it.
+    placeholder = _placeholder_proof({"key_id": key_id})
+    placeholder["signed_at"] = placeholder.pop("created_at")
+    placeholder["purpose"] = "object_issuance"
+    codes, errors = gate.kernel_refusals(dict(approval, signatures=[placeholder]))
+    if codes:
+        raise ApprovalRefused(codes, errors)
+    try:
+        state.bind_principal_key(approver["principal_id"], key_id)
+    except KeyMisbound as misbound:
+        raise ApprovalRefused(["A202-APPROVAL-REQUIRED"], str(misbound))
     approval["signatures"].append(
         sign_object(approval, state.signing_key(key_id), key_id, "object_issuance")
     )
-    codes, errors = gate.kernel_refusals(approval)
-    if codes:
-        raise ApprovalRefused(codes, errors)
     state.put_object(approval)
     return approval
 
@@ -346,8 +369,15 @@ def resolve_path(document: dict, path: str):
     return cursor
 
 
+_DECIMAL = re.compile(r"-?(0|[1-9][0-9]*)(\.[0-9]+)?")
+
+
 def _decimal(value):
     """A finite decimal, or None where the value is not one.
+
+    Only the base-10 form the canonical model states is read. Python's own
+    grammar also takes exponents, underscores, and non-ASCII digits, and two
+    evaluators would not agree about those.
 
     A non-finite value is refused rather than returned. `Decimal("NaN")`
     parses and then raises on every comparison, so a counterparty writing NaN
@@ -355,6 +385,8 @@ def _decimal(value):
     instead of being denied. Infinity parses and compares, and an infinite
     amount is not a price.
     """
+    if isinstance(value, bool) or not _DECIMAL.fullmatch(str(value)):
+        return None
     try:
         parsed = Decimal(str(value))
     except (InvalidOperation, ValueError, TypeError):
@@ -466,6 +498,7 @@ def verify_mandate(
     status: dict | None = None,
     proposed_action: dict | None = None,
     approval: dict | None = None,
+    parent_status: dict | None = None,
 ) -> dict:
     """Check a presented mandate and, where one is supplied, an act under it.
 
@@ -473,6 +506,10 @@ def verify_mandate(
     as `{"status": ..., "retrieved_at": ...}`. This process makes no network
     call, so an absent or stale status result is an unresolved status and the
     decision is `deny`. Unavailability is not permission.
+
+    A delegated mandate is only as good as every mandate above it.
+    `parent_status` maps the identifier of each one to its status result, in
+    the same shape as `status`, and a parent with no result denies.
 
     Where a constraint or an approval rule holds the act, `approval` is the
     approval object that releases it. The approval must bind the exact action
@@ -504,27 +541,11 @@ def verify_mandate(
         # the schema's own messages stay out of them.
         refuse(code)
 
-    proof_result = "not_checkable"
-    proof = mandate.get("proof")
-    if isinstance(proof, dict):
-        key = state.public_keys().get(proof.get("key_id"))
-        proof_result = verify_signature(
-            _signing_view(mandate),
-            _proof_entry(proof),
-            key,
-            {MANDATE_PROOF_PURPOSE},
-        )
+    proof_result = _proof_result(state, mandate)
     if proof_result != "verified":
         refuse("A202-EVIDENCE-SIGNATURE-INVALID")
 
-    try:
-        within_interval = (
-            _timestamp(mandate["valid_from"]) <= checked_at < _timestamp(mandate["valid_until"])
-        )
-    except (KeyError, TypeError, ValueError):
-        # A presented mandate carries whatever a counterparty put in it. An
-        # interval that cannot be read is an interval that does not hold.
-        within_interval = False
+    within_interval = _within_interval(mandate, checked_at)
     if not within_interval:
         refuse("A202-MANDATE-INACTIVE")
 
@@ -532,11 +553,20 @@ def verify_mandate(
     if status_result is not None:
         refuse(status_result)
 
+    chain = _chain_outcomes(state, mandate, checked_at, parent_status)
+    for link in chain:
+        if link["code"] is not None:
+            refuse(link["code"])
+
     evaluated: list[dict] = []
     hash_of_action = None
     matched_rules: list[str] = []
     if proposed_action is not None:
         hash_of_action = action_hash_of(proposed_action)
+    # A document that is malformed or that its issuer did not sign is already
+    # denied, and its contents are a stranger's: a constraint can carry a
+    # regular expression chosen never to finish. None of it is evaluated.
+    if proposed_action is not None and not schema_errors and proof_result == "verified":
         for code in _scope_refusals(mandate, proposed_action):
             refuse(code)
         for outcome in _constraint_outcomes(state, mandate, proposed_action):
@@ -585,6 +615,7 @@ def verify_mandate(
         "proof": proof_result,
         "validity_interval": "verified" if within_interval else "failed",
         "status": "verified" if status_result is None else "failed",
+        "chain": chain,
         "constraints": evaluated,
         "approval_rules_matched": matched_rules,
         "approval": approval_result,
@@ -595,20 +626,107 @@ def verify_mandate(
     }
 
 
+def _proof_result(state, mandate: dict) -> str:
+    """Whether the mandate's issuer signed it: verified, failed, not_checkable.
+
+    A proof that verifies under some key this process holds shows only that
+    somebody signed. The acting agent holds a key too, so the proof has to be
+    under the key the issuer names, and that key has to be the one bound to
+    the issuing principal.
+    """
+    proof, issuer = mandate.get("proof"), mandate.get("issuer")
+    if not isinstance(proof, dict) or not isinstance(proof.get("key_id"), str):
+        return "not_checkable"
+    key_id = proof["key_id"]
+    if not isinstance(issuer, dict) or issuer.get("key_id") != key_id:
+        return "failed"
+    try:
+        result = verify_signature(
+            _signing_view(mandate),
+            _proof_entry(proof),
+            state.public_keys().get(key_id),
+            {MANDATE_PROOF_PURPOSE},
+        )
+    except (TypeError, RecursionError):
+        return "failed"
+    if result == "verified" and state.principal_for_key(key_id) != issuer.get("principal_id"):
+        return "failed"
+    return result
+
+
+def _within_interval(mandate: dict, checked_at: datetime) -> bool:
+    """A presented mandate carries whatever a counterparty put in it. An
+    interval that cannot be read is an interval that does not hold."""
+    try:
+        return (
+            _timestamp(mandate["valid_from"]) <= checked_at < _timestamp(mandate["valid_until"])
+        )
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def _chain_outcomes(state, mandate: dict, checked_at: datetime, statuses) -> list[dict]:
+    """One outcome per mandate above this one, nearest first.
+
+    Sections 6 and 7 of the mandate document: every parent resolves, was
+    signed by its issuer, is in its interval, is active, and is at least as
+    wide as its child. The walk stops at the first link that fails, because
+    nothing above a broken link supports anything below it.
+    """
+    outcomes: list[dict] = []
+    statuses = statuses if isinstance(statuses, dict) else {}
+    child, seen = mandate, {mandate.get("id")} if isinstance(mandate.get("id"), str) else set()
+    while child.get("parent_mandate_id") is not None:
+        parent_id = child["parent_mandate_id"]
+        parent = state.get_mandate(parent_id)
+        if parent is None or parent_id in seen:
+            code = "A202-MANDATE-DELEGATION-WIDENING"
+        elif _proof_result(state, parent) != "verified":
+            code = "A202-EVIDENCE-SIGNATURE-INVALID"
+        elif not _within_interval(parent, checked_at):
+            code = "A202-MANDATE-INACTIVE"
+        elif _narrowing_fails(parent, child):
+            code = "A202-MANDATE-DELEGATION-WIDENING"
+        else:
+            code = _check_status(statuses.get(parent_id), checked_at)
+        outcomes.append({
+            "mandate_id": parent_id,
+            "result": "verified" if code is None else "failed",
+            "code": code,
+        })
+        if code is not None:
+            break
+        seen.add(parent_id)
+        child = parent
+    return outcomes
+
+
+def _narrowing_fails(parent: dict, child: dict) -> bool:
+    try:
+        return bool(gate.runner.delegation_checks({"parent": parent, "child": child}))
+    except Exception:  # noqa: BLE001 - a child nobody could compare is not narrower
+        return True
+
+
 def held_approval(state, document: dict) -> dict | None:
     """An approval this party holds that binds this exact act, or None.
 
     A recording tool is handed a decision and not the approval behind it, so
     the approval is found the same way the decision found it: by the action
-    hash it binds and the transaction it was issued on.
+    hash it binds and the transaction it was issued on. Where there are
+    several, the latest answer stands: a rejection withdraws an earlier
+    approval, and an approval answers an earlier rejection.
     """
     wanted = action_hash_of(document)
+    latest = None
     for held in state.objects_for(document.get("transaction_id")):
         if held.get("object_type") != "approval":
             continue
-        if held["payload"].get("action_hash") == wanted:
-            return held
-    return None
+        if held["payload"].get("action_hash") != wanted:
+            continue
+        if latest is None or held["created_at"] >= latest["created_at"]:
+            latest = held
+    return latest
 
 
 def rederive_decision(state, mandate: dict, document: dict, presented: dict) -> dict:
@@ -620,7 +738,7 @@ def rederive_decision(state, mandate: dict, document: dict, presented: dict) -> 
     here rather than read, using the same evaluation the original call ran.
 
     One input is taken from the presented decision and only one: whether the
-    status endpoint resolved. This process makes no network call, so that fact
+    status endpoints resolved, for the mandate and for each one above it. This process makes no network call, so that fact
     is the caller's to supply in either direction, and taking it here gives a
     caller nothing it did not already have when it called verify_mandate.
     Everything the mandate itself decides, the scope, the constraints, the
@@ -629,6 +747,13 @@ def rederive_decision(state, mandate: dict, document: dict, presented: dict) -> 
     status = None
     if presented.get("status") == "verified":
         status = {"status": _ACTIVE, "retrieved_at": presented.get("checked_at")}
+    parent_status = {
+        link["mandate_id"]: {"status": _ACTIVE, "retrieved_at": presented.get("checked_at")}
+        for link in presented.get("chain") or []
+        if isinstance(link, dict)
+        and isinstance(link.get("mandate_id"), str)
+        and link.get("result") == "verified"
+    }
     try:
         at = _timestamp(presented.get("checked_at")).strftime("%Y-%m-%dT%H:%M:%SZ")
     except ValueError:
@@ -640,6 +765,7 @@ def rederive_decision(state, mandate: dict, document: dict, presented: dict) -> 
         status=status,
         proposed_action=document,
         approval=held_approval(state, document),
+        parent_status=parent_status,
     )
 
 

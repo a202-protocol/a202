@@ -23,6 +23,7 @@ leaves no trace of having been recorded.
 
 from __future__ import annotations
 
+import functools
 import secrets
 from datetime import datetime, timedelta, timezone
 
@@ -48,6 +49,15 @@ time and not only at proposal time.
 
 class ActRefused(Refused):
     """An act was refused, and nothing about it entered the record."""
+
+
+def _whole(act):
+    """Record everything an act writes, or nothing of it."""
+    @functools.wraps(act)
+    def recorded(state, *args, **kwargs):
+        with state.staged():
+            return act(state, *args, **kwargs)
+    return recorded
 
 
 def _stamp() -> str:
@@ -191,6 +201,11 @@ def check_decision(state, decision, party: dict, document: dict) -> dict:
             ["A202-POLICY-DENIED"],
             "the mandate the decision evaluated does not name the acting agent",
         )
+    if subject.get("key_id") != party.get("key_id"):
+        raise ActRefused(
+            ["A202-POLICY-DENIED"],
+            "the acting party signs with a key its mandate does not name",
+        )
 
     try:
         made_at = _parse(decision.get("checked_at"))
@@ -230,6 +245,15 @@ def check_decision(state, decision, party: dict, document: dict) -> dict:
             "the decision names a mandate other than the one that was evaluated",
         )
     return decision
+
+
+def _check_counterparty(state, party: dict) -> None:
+    """The other party countersigns the event, so its key has to be its own."""
+    if state.agent_for_key(party.get("key_id")) != party.get("agent_id"):
+        raise ActRefused(
+            ["A202-POLICY-DENIED"],
+            f"{party.get('key_id')!r} is not the signing key of {party.get('agent_id')!r}",
+        )
 
 
 def _record_decision(state, decision: dict, actor: dict, transaction_id: str,
@@ -301,7 +325,10 @@ def _append_event(
     independently kept the record.
     """
     from_state = current_state(state, transaction_id)
-    rules = gate.resolve_rules(gate.rules_ref(rules_version))
+    try:
+        rules = gate.resolve_rules(gate.rules_ref(rules_version))
+    except ValueError as unknown:
+        raise ActRefused(["A202-STATE-TRANSITION-DENIED"], str(unknown))
     if (from_state, event_type, to_state) not in rules["transitions"]:
         raise ActRefused(["A202-STATE-TRANSITION-DENIED"],
                          f"{from_state} to {to_state} on {event_type}")
@@ -363,6 +390,7 @@ def formation_acts(
     }
 
 
+@_whole
 def create_agreement(
     state,
     transaction_id: str,
@@ -397,6 +425,9 @@ def create_agreement(
                          "this transaction has already left draft")
     if offeror_role not in ("buyer", "supplier"):
         raise ActRefused(["A202-POLICY-DENIED"], "offeror_role is buyer or supplier")
+    if buyer["organization_id"] == supplier["organization_id"]:
+        raise ActRefused(["A202-POLICY-DENIED"],
+                         "one organisation cannot be both parties to an agreement")
     if terms.get("profile") not in gate.registered_profiles():
         raise ActRefused(["A202-PROFILE-UNKNOWN"],
                          f"registered profiles are {gate.registered_profiles()}")
@@ -561,6 +592,7 @@ def obligation_act(
     )
 
 
+@_whole
 def issue_obligation(
     state,
     agreement_id: str,
@@ -596,6 +628,10 @@ def issue_obligation(
         obligation_act(agreement_id, transaction_id, obligor, obligee,
                        quantity, unit_code, consideration),
     )
+    _check_counterparty(state, obligor)
+    if obligor["organization_id"] == obligee["organization_id"]:
+        raise ActRefused(["A202-OBLIGATION-SUBJECT-UNREFERENCED"],
+                         "an obligation runs between the two parties to the agreement")
 
     obligation = make_object(
         "obligation",
@@ -668,6 +704,7 @@ def assertion_act(
     )
 
 
+@_whole
 def assert_performance(
     state,
     obligation_id: str,
@@ -701,6 +738,11 @@ def assert_performance(
         assertion_act(obligation_id, transaction_id, obligee, asserted_quantity,
                       unit_code, obligation["payload"].get("consideration")),
     )
+    for role, party in (("obligor", obligor), ("obligee", obligee)):
+        if party["organization_id"] != obligation["payload"][role]["organization_id"]:
+            raise ActRefused(["A202-POLICY-DENIED"],
+                             f"the obligation names another {role}")
+    _check_counterparty(state, obligee)
 
     refs = []
     written = []
@@ -776,6 +818,7 @@ def response_act(
     )
 
 
+@_whole
 def respond_to_assertion(
     state,
     assertion_id: str,
@@ -820,6 +863,11 @@ def respond_to_assertion(
             obligation["payload"].get("consideration"),
         ),
     )
+    owing = obligation["payload"].get("obligor", {}).get("organization_id")
+    if counterparty["organization_id"] != owing:
+        raise ActRefused(["A202-OBLIGATION-RESPONSE-UNAUTHORIZED"],
+                         "the counterparty to a response is the obligor")
+    _check_counterparty(state, counterparty)
 
     payload = {
         "obligation_id": obligation_id,

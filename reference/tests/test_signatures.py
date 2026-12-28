@@ -38,6 +38,15 @@ class SignatureTest(unittest.TestCase):
             verify_signature(obj, entry, public, {"object_issuance"}), "verified"
         )
 
+    def test_one_signature_has_one_spelling(self):
+        obj, entry, public = _signed_obligation()
+        value = entry["signature"]
+        for other in (value + "==", value[:9] + "!\n" + value[9:], 5, None):
+            with self.subTest(other=other):
+                self.assertEqual(
+                    verify_signature(obj, dict(entry, signature=other), public), "failed"
+                )
+
     def test_tampered_byte_fails(self):
         obj, entry, public = _signed_obligation()
         obj["payload"]["note"] = "tampered"
