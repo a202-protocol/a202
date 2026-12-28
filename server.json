@@ -3,7 +3,7 @@
   "name": "io.github.a202-protocol/a202-mcp",
   "title": "A202",
   "description": "Verifiable agreements for agent-led commerce: mandates, obligations, evidence, transaction records.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "websiteUrl": "https://a202.org",
   "repository": {
     "url": "https://github.com/a202-protocol/a202",
@@ -12,7 +12,7 @@
   "packages": [
     {
       "registryType": "oci",
-      "identifier": "ghcr.io/a202-protocol/a202-mcp:0.1.0",
+      "identifier": "ghcr.io/a202-protocol/a202-mcp:0.1.1",
       "transport": {
         "type": "stdio"
       }
